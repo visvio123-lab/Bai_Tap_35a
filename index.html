@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bài tập 35a - Game Lật Thẻ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      margin-bottom: 14px;
+      color: #f8fafc;
+    }
+
+    /* Thanh thông tin: số lượt lật & nút Chơi lại */
+    .game-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 12px 18px;
+    }
+
+    .stats {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    .stats strong {
+      color: #38bdf8;
+      font-size: 1.15rem;
+    }
+
+    .btn-restart {
+      padding: 9px 18px;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .btn-restart:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-restart:active {
+      transform: scale(0.97);
+    }
+
+    /* Lưới thẻ bài 4x4 (16 ô card) */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      perspective: 1000px; /* Tạo chiều sâu không gian 3D */
+    }
+
+    /* Khung thẻ bài */
+    .card {
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      outline: none;
+    }
+
+    /* Phần xoay 3D bên trong thẻ */
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+      border-radius: 12px;
+    }
+
+    /* Khi thẻ được lật ngửa hoặc đã khớp */
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      backface-visibility: hidden; /* Ẩn mặt sau khi xoay */
+      user-select: none;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Mặt úp của thẻ */
+    .card-front {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      border: 2px solid #60a5fa;
+      font-size: 2rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .card:hover:not(.flipped):not(.matched) .card-front {
+      filter: brightness(1.1);
+    }
+
+    /* Mặt ngửa của thẻ (chứa biểu tượng) */
+    .card-back {
+      background-color: #ffffff;
+      border: 2px solid #e2e8f0;
+      transform: rotateY(180deg);
+      font-size: 2.6rem;
+    }
+
+    /* Hiệu ứng nổi bật khi tìm đúng cặp */
+    .card.matched .card-back {
+      background-color: #dcfce7;
+      border-color: #22c55e;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+    }
+
+    .card.matched {
+      cursor: default;
+    }
+
+    /* Bảng chúc mừng chiến thắng (Modal) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 1000;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background-color: #ffffff;
+      color: #1e293b;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      transform: translateY(16px);
+      transition: transform 0.25s ease;
+    }
+
+    .modal-overlay.show .modal-box {
+      transform: translateY(0);
+    }
+
+    .modal-icon {
+      font-size: 3rem;
+      margin-bottom: 10px;
+    }
+
+    .modal-box h2 {
+      font-size: 1.5rem;
+      color: #16a34a;
+      margin-bottom: 8px;
+    }
+
+    .modal-box p {
+      font-size: 1rem;
+      color: #475569;
+      margin-bottom: 20px;
+    }
+
+    .modal-box strong {
+      color: #1d4ed8;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 11px;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-btn:hover {
+      background-color: #1d4ed8;
+    }
+
+    /* Responsive trên điện thoại nhỏ */
+    @media (max-width: 440px) {
+      .card-grid {
+        gap: 8px;
+      }
+      .card-back {
+        font-size: 2rem;
+      }
+      .card-front {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-container">
+    <header>
+      <h1>Game Lật Thẻ Tìm Cặp</h1>
+      <div class="game-bar">
+        <div class="stats">Số lượt lật: <strong id="movesCount">0</strong></div>
+        <button id="restartBtn" class="btn-restart" type="button">Chơi lại</button>
+      </div>
+    </header>
+
+    <section id="cardGrid" class="card-grid" aria-label="Bảng thẻ bài"></section>
+  </main>
+
+  <!-- Bảng chúc mừng chiến thắng -->
+  <div id="winModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal-box">
+      <div class="modal-icon">🎉</div>
+      <h2 id="winTitle">Chúc mừng chiến thắng!</h2>
+      <p>Bạn đã hoàn thành tất cả 8 cặp thẻ sau <strong id="finalMoves">0</strong> lượt lật.</p>
+      <button id="playAgainBtn" class="modal-btn" type="button">Chơi ván mới</button>
+    </div>
+  </div>
+
+  <script>
+    // 8 biểu tượng trái cây -> nhân đôi thành 16 thẻ (8 cặp)
+    const SYMBOLS = ["🍎", "🍌", "🍇", "🍉", "🍓", "🍒", "🍍", "🥝"];
+
+    const cardGridEl = document.getElementById("cardGrid");
+    const movesCountEl = document.getElementById("movesCount");
+    const restartBtn = document.getElementById("restartBtn");
+    const winModal = document.getElementById("winModal");
+    const finalMovesEl = document.getElementById("finalMoves");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false; // Khóa click khi đang chờ 1 giây lật úp lại
+    let moves = 0;
+    let matchedPairs = 0;
+    let flipBackTimer = null;
+
+    // Thuật toán Fisher-Yates Shuffle để xáo trộn mảng ngẫu nhiên công bằng
+    function shuffleArray(array) {
+      const result = [...array];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    // Khởi tạo / Chơi lại game
+    function initGame() {
+      // Hủy timeout cũ nếu người dùng bấm "Chơi lại" giữa chừng
+      if (flipBackTimer) {
+        clearTimeout(flipBackTimer);
+        flipBackTimer = null;
+      }
+
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+      moves = 0;
+      matchedPairs = 0;
+
+      movesCountEl.textContent = "0";
+      winModal.classList.remove("show");
+      cardGridEl.replaceChildren();
+
+      // Nhân đôi mảng biểu tượng và xáo trộn
+      const deck = shuffleArray([...SYMBOLS, ...SYMBOLS]);
+      const fragment = document.createDocumentFragment();
+
+      deck.forEach((symbol) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "card";
+        card.dataset.symbol = symbol;
+        card.setAttribute("aria-label", "Thẻ bài úp");
+
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face card-front">?</div>
+            <div class="card-face card-back">${symbol}</div>
+          </div>
+        `;
+
+        card.addEventListener("click", () => handleCardClick(card));
+        fragment.appendChild(card);
+      });
+
+      cardGridEl.appendChild(fragment);
+    }
+
+    // Xử lý sự kiện khi click vào 1 thẻ
+    function handleCardClick(card) {
+      // Chặn click nếu bảng đang khóa, thẻ đã mở, hoặc bấm đúp vào chính thẻ thứ nhất
+      if (lockBoard || card.classList.contains("matched") || card === firstCard) {
+        return;
+      }
+
+      card.classList.add("flipped");
+
+      if (!firstCard) {
+        firstCard = card;
+        return;
+      }
+
+      // Đã chọn đủ 2 thẻ -> tăng số lượt lật và kiểm tra khớp
+      secondCard = card;
+      moves++;
+      movesCountEl.textContent = String(moves);
+
+      checkForMatch();
+    }
+
+    // Kiểm tra 2 thẻ có giống nhau không
+    function checkForMatch() {
+      const isMatch = firstCard.dataset.symbol === secondCard.dataset.symbol;
+
+      if (isMatch) {
+        firstCard.classList.add("matched");
+        secondCard.classList.add("matched");
+        matchedPairs++;
+        resetTurn();
+
+        // Kiểm tra điều kiện chiến thắng (đủ 8 cặp)
+        if (matchedPairs === SYMBOLS.length) {
+          setTimeout(() => {
+            finalMovesEl.textContent = String(moves);
+            winModal.classList.add("show");
+          }, 450);
+        }
+      } else {
+        // Khác nhau -> khóa bảng và tự động lật úp sau 1 giây (1000ms)
+        lockBoard = true;
+        flipBackTimer = setTimeout(() => {
+          firstCard.classList.remove("flipped");
+          secondCard.classList.remove("flipped");
+          resetTurn();
+        }, 1000);
+      }
+    }
+
+    function resetTurn() {
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+      flipBackTimer = null;
+    }
+
+    // Gắn sự kiện nút Chơi lại
+    restartBtn.addEventListener("click", initGame);
+    playAgainBtn.addEventListener("click", initGame);
+
+    // Bắt đầu game khi tải trang
+    initGame();
+  </script>
+</body>
+</html>
